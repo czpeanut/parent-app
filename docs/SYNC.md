@@ -5,7 +5,7 @@
 >
 > - 位置：`czpeanut/parent-app` 的 `docs/SYNC.md`
 > - 兩個專案共用同一個 Supabase（同一組資料表、同一個 Auth）
-> - 最後更新：2026-11-07（parent-app：部署狀態更新、新增 HANDOFF.md、vercel.json 東京）
+> - 最後更新：2026-11-25（student-app：高中題庫；`/api/guardian/children` 準備進度新增 `target_kind`）
 
 ---
 
@@ -30,6 +30,7 @@
 | 6 | 使用者 | 建立 parent-app Vercel 專案 | ✅ 已建立（正式網址、正式分支待確認，見 parent-app `HANDOFF.md` 2.2） |
 | 3 | 使用者 | 執行 parent-app `migrations/2026-11-05-parent-app.sql`（含 `notification_jobs.claimed_at`，第 2.3 節） | ✅ 已執行 |
 | 4 | student-app（選用） | 家長傳訊息時通知教職員（目前老師要打開系統才看得到）。可新增 `notification_jobs` kind，例如 `staff.message.new`；家長端遇到不認得的 kind 會標成 `skipped`，不會誤送給家長 | 💡 之後再說 |
+| 7 | parent-app（選用） | 準備進度的「題型／單元」改看新欄位 `readiness[].target_kind`（`pattern`＝題型、`unit`＝單元），不要再用 `subject === '數學'` 判斷。高中物理、化學、生物、地科也是題型，舊判斷會顯示成「單元」；欄位沒有時（舊版回應）再退回舊判斷 | ⏳ |
 | 5 | 使用者 | 在 student-app Vercel 設 `PARENT_APP_URL`（綁定單與綁定碼對話框會印出網址；沒設時寫「CODEX STUDY 家長 App」），並填入第 6 節。家長端已部署；**建議等換成自己的網址（例如 `parent.codexstudy.com`）再設**，避免綁定單印上 `vercel.app` 網址 | ⏳ |
 
 ---
@@ -92,6 +93,7 @@ parent-app **實際用到**的欄位（student-app 不要拿掉或改意思；�
       "days_left": 16,                                // 可為 null
       "readiness": 58,                                // 0–100 整數
       "mastered": 3, "total": 8,
+      "target_kind": "pattern | unit",                // 2026-11-25 新增：目標是題庫題型還是單元
       "weakest": [{ "name": "乘法公式展開", "progress": 40 }]   // 0–100，最多 3 個
     }],
     "recent_assessments": [{ "title": "...", "kind": "exam | quiz | homework", "exam_date": "YYYY-MM-DD | null", "rate": 85.0 }]
@@ -100,7 +102,8 @@ parent-app **實際用到**的欄位（student-app 不要拿掉或改意思；�
 ```
 
 - 回 401 → parent-app 請家長重新登入；其他非 2xx → 顯示「暫時讀不到」。
-- 家長端用 `subject === '數學'` 決定顯示「題型」或「單元」。
+- 「題型」或「單元」看 `target_kind`（2026-11-25 新增）。舊做法 `subject === '數學'` 對高中自然各科會錯，見待辦 #7。
+- `scope.subject` 可能出現高中科目 `物理`、`化學`（2026-11-25 起；國中仍是 `理化`），其他科目名稱不變。
 - 準備進度分級（兩邊用字要一樣）：≥ 80「準備好了」、50–79「進行中」、< 50「要加緊」。測驗得分率用同一組門檻上色。
 - 不要在這支 API 加入熟練度引擎內部數字（BKT、穩定度、證據權重）或教師評估等級——家長端不能顯示這些。
 
@@ -209,6 +212,7 @@ student-app e2e 已檢查：老師不能幫別班學生產生（403）、可以�
 
 | 日期 | 哪邊 | 變更 | 對方要做的事 |
 |---|---|---|---|
+| 2026-11-25 | student-app | 高中題庫（段考範圍可設高一～高三，科目多了物理、化學）。`/api/guardian/children` 的 `readiness[]` **新增** `target_kind`（`pattern`／`unit`），既有欄位不變。新增 migration `2026-11-25-senior-grades.sql`（只放寬 `exam_scopes.grade` 到 7–12，家長端不讀這張表） | 選用：待辦 #7 改用 `target_kind` |
 | 2026-11-07 | parent-app | 已部署並實測（Google 登入、綁定、推播）。新增 `HANDOFF.md`（目前狀態、下一步、排查紀錄）；新增 `vercel.json` 函式放東京（同 student-app `ea75172`） | 無 |
 | 2026-11-06 | parent-app | 登入跳回網址不帶參數（Redirect URLs 只填 `/auth/callback` 也能比對，建議填 `/**`）；開啟通知失敗時顯示原因 | 無（Supabase Redirect URLs 為共用設定，已加家長端網址） |
 | 2026-11-05 | parent-app | 新增 `migrations/2026-11-05-optional-webhook-trigger.sql`（後台找不到 Database Webhooks 時的 SQL 替代方案，第 2.3 節）；DEPLOY.md 步驟 4 更新 Webhooks 位置（Integrations） | 無 |
